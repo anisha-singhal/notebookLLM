@@ -27,8 +27,8 @@ const upload = multer({
   limits: { fileSize: 25 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
-    if ([".pdf", ".txt", ".md"].includes(ext)) cb(null, true);
-    else cb(new Error("Only .pdf, .txt, .md files are allowed"));
+    if ([".pdf", ".csv", ".txt", ".md"].includes(ext)) cb(null, true);
+    else cb(new Error("Only .pdf, .csv, .txt, .md files are allowed"));
   },
 });
 

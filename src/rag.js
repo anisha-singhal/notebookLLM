@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { PDFLoader } from "@langchain/community/document_loaders/fs/pdf";
 import { TextLoader } from "langchain/document_loaders/fs/text";
+import { CSVLoader } from "@langchain/community/document_loaders/fs/csv";
 import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 import { GoogleGenerativeAIEmbeddings } from "@langchain/google-genai";
 import { QdrantVectorStore } from "@langchain/qdrant";
@@ -36,8 +37,9 @@ function qdrantConfig(collectionName) {
 async function loadDocument(filePath) {
   const ext = path.extname(filePath).toLowerCase();
   if (ext === ".pdf") return new PDFLoader(filePath).load();
+  if (ext === ".csv") return new CSVLoader(filePath).load();
   if (ext === ".txt" || ext === ".md") return new TextLoader(filePath).load();
-  throw new Error(`Unsupported file type: ${ext}. Upload a .pdf, .txt, or .md file.`);
+  throw new Error(`Unsupported file type: ${ext}. Upload a .pdf, .csv, .txt, or .md file.`);
 }
 
 /**

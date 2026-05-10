@@ -32,7 +32,7 @@ function setPendingFile(file) {
   } else {
     dropzone.classList.remove("has-file");
     title.textContent = "Drop a file or click to upload";
-    sub.textContent = "PDF, TXT, or MD - max 25 MB";
+    sub.textContent = "PDF, CSV, TXT, or MD - max 25 MB";
   }
 }
 
