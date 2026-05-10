@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NotebookLM RAG · Chat with your documents</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="app">
+      <!-- Sidebar -->
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+            </svg>
+          </div>
+          <div>
+            <div class="brand-name">NotebookLM RAG</div>
+            <div class="brand-sub">Chat with any document</div>
+          </div>
+        </div>
+
+        <div class="sidebar-section">
+          <div class="section-label">Source</div>
+
+          <label id="dropzone" for="file" class="dropzone">
+            <svg class="dz-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <div class="dz-title">Drop a file or click to upload</div>
+            <div class="dz-sub">PDF, TXT, or MD · max 25 MB</div>
+            <input type="file" id="file" accept=".pdf,.txt,.md" hidden />
+          </label>
+
+          <button id="upload-btn" class="btn btn-primary btn-block" disabled>
+            <span class="btn-label">Upload &amp; Index</span>
+          </button>
+
+          <div id="upload-status" class="status"></div>
+        </div>
+
+        <div id="doc-card" class="doc-card hidden">
+          <div class="doc-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+            </svg>
+          </div>
+          <div class="doc-meta">
+            <div class="doc-name" id="doc-name">document.pdf</div>
+            <div class="doc-stats" id="doc-stats">— chunks · — pages</div>
+          </div>
+          <button id="reset-btn" class="icon-btn" title="Upload a different document">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="1 4 1 10 7 10" />
+              <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="sidebar-footer">
+          Built with LangChain · Qdrant · OpenAI
+        </div>
+      </aside>
+
+      <!-- Main chat area -->
+      <main class="main">
+        <header class="main-header">
+          <div>
+            <h1 id="chat-title">Ready when you are</h1>
+            <p id="chat-subtitle" class="muted">Upload a document on the left to start asking questions.</p>
+          </div>
+        </header>
+
+        <div id="chat" class="chat">
+          <div id="empty-state" class="empty">
+            <div class="empty-illustration">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+              </svg>
+            </div>
+            <h2>Chat grounded in your document</h2>
+            <p>Answers are generated only from the document you upload — with inline citations to the chunks they came from.</p>
+            <div class="suggestions">
+              <span class="chip">Summarize this document</span>
+              <span class="chip">What are the key takeaways?</span>
+              <span class="chip">Explain section X in simple terms</span>
+            </div>
+          </div>
+        </div>
+
+        <form id="ask-form" class="composer">
+          <div class="composer-inner">
+            <textarea id="question" rows="1" placeholder="Ask a question about the document..." disabled></textarea>
+            <button type="submit" id="ask-btn" class="btn btn-send" disabled title="Send">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="22" y1="2" x2="11" y2="13" />
+                <polygon points="22 2 15 22 11 13 2 9 22 2" />
+              </svg>
+            </button>
+          </div>
+          <div class="composer-hint">Press <kbd>Enter</kbd> to send · <kbd>Shift</kbd>+<kbd>Enter</kbd> for newline</div>
+        </form>
+      </main>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
