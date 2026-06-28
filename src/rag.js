@@ -5,26 +5,12 @@ import { PDFLoader } from "@langchain/community/document_loaders/fs/pdf";
 import { TextLoader } from "langchain/document_loaders/fs/text";
 import { CSVLoader } from "@langchain/community/document_loaders/fs/csv";
 import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
-import { GoogleGenerativeAIEmbeddings } from "@langchain/google-genai";
 import { QdrantVectorStore } from "@langchain/qdrant";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { getEmbeddings, chatComplete, embeddingProvider } from "./lib/providers.js";
+import { correctiveRetrieve } from "./lib/retrieval.js";
 
 const QDRANT_URL = process.env.QDRANT_URL || "http://localhost:6333";
 const QDRANT_API_KEY = process.env.QDRANT_API_KEY || undefined;
-const EMBEDDING_MODEL = process.env.EMBEDDING_MODEL || "gemini-embedding-001";
-const CHAT_MODEL = process.env.CHAT_MODEL || "gemini-2.5-flash";
-const GOOGLE_API_KEY = process.env.GOOGLE_API_KEY;
-
-if (!GOOGLE_API_KEY) {
-  console.warn("[rag] GOOGLE_API_KEY is not set. Get one at https://aistudio.google.com/apikey");
-}
-
-function getEmbeddings() {
-  return new GoogleGenerativeAIEmbeddings({
-    model: EMBEDDING_MODEL,
-    apiKey: GOOGLE_API_KEY,
-  });
-}
 
 function qdrantConfig(collectionName) {
   return {
@@ -51,13 +37,37 @@ async function loadDocument(filePath) {
  *     boundary still has both sides retrievable.
  */
 export async function ingestFile({ filePath, originalName, collectionName }) {
-  const rawDocs = await loadDocument(filePath);
+  // Parsing is wrapped separately so a corrupt/unreadable file is reported as a
+  // file problem, not an embedding or database failure.
+  let rawDocs;
+  try {
+    rawDocs = await loadDocument(filePath);
+  } catch (err) {
+    await fs.unlink(filePath).catch(() => {});
+    const e = new Error(`Could not read "${originalName}". It may be corrupt or password-protected.`);
+    e.cause = err;
+    e.status = 422;
+    throw e;
+  }
 
   const splitter = new RecursiveCharacterTextSplitter({
     chunkSize: 1000,
     chunkOverlap: 200,
   });
   const chunks = await splitter.splitDocuments(rawDocs);
+
+  // Guard against empty or image-only documents (e.g. a scanned PDF with no
+  // extractable text). Without this they'd index zero vectors and every later
+  // question would silently return "not found".
+  const hasText = chunks.some((c) => c.pageContent && c.pageContent.trim().length > 0);
+  if (!chunks.length || !hasText) {
+    await fs.unlink(filePath).catch(() => {});
+    const e = new Error(
+      `No readable text found in "${originalName}". If it's a scanned or image-only document, it needs OCR first.`,
+    );
+    e.status = 422;
+    throw e;
+  }
 
   for (const c of chunks) {
     c.metadata = { ...c.metadata, source: originalName };
@@ -70,13 +80,15 @@ export async function ingestFile({ filePath, originalName, collectionName }) {
   return { chunks: chunks.length, pages: rawDocs.length };
 }
 
-export async function answerQuestion({ collectionName, question, k = 4 }) {
+export async function answerQuestion({ collectionName, question }) {
+  const embeddings = getEmbeddings();
   const store = await QdrantVectorStore.fromExistingCollection(
-    getEmbeddings(),
+    embeddings,
     qdrantConfig(collectionName),
   );
-  const retriever = store.asRetriever({ k });
-  const docs = await retriever.invoke(question);
+
+  // Advanced corrective retrieval: rewrite -> expand -> fuse -> judge -> retry.
+  const { docs, trace } = await correctiveRetrieve({ store, question, embeddings });
 
   const contextBlocks = docs.map((d, i) => {
     const page = d.metadata?.loc?.pageNumber ?? d.metadata?.page ?? "n/a";
@@ -95,18 +107,16 @@ Rules:
 Context:
 ${contextBlocks.join("\n\n---\n\n")}`;
 
-  const genAI = new GoogleGenerativeAI(GOOGLE_API_KEY);
-  const model = genAI.getGenerativeModel({
-    model: CHAT_MODEL,
-    systemInstruction: systemPrompt,
-    generationConfig: { temperature: 0.2 },
+  const { text: answer, provider, model } = await chatComplete({
+    system: systemPrompt,
+    prompt: question,
+    temperature: 0.2,
   });
-
-  const result = await model.generateContent(question);
-  const answer = result.response.text();
 
   return {
     answer,
+    provider: { name: provider, model, embeddings: embeddingProvider() },
+    trace,
     sources: docs.map((d, i) => ({
       id: i + 1,
       page: d.metadata?.loc?.pageNumber ?? d.metadata?.page ?? null,

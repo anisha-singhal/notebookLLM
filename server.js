@@ -6,6 +6,7 @@ import fs from "node:fs";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { ingestFile, answerQuestion } from "./src/rag.js";
+import { classifyError, isMissingCollectionError } from "./src/lib/errors.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -53,7 +54,13 @@ app.post("/api/upload", upload.single("file"), async (req, res) => {
     });
   } catch (err) {
     console.error("Upload error:", err);
-    res.status(500).json({ error: err.message || "Failed to ingest file" });
+    // File-level problems (corrupt / empty / image-only) carry their own status
+    // and a user-friendly message; everything else is classified as a service error.
+    if (err.status && err.status >= 400 && err.status < 500) {
+      return res.status(err.status).json({ error: err.message });
+    }
+    const { status, message } = classifyError(err);
+    res.status(status).json({ error: message });
   }
 });
 
@@ -67,7 +74,12 @@ app.post("/api/ask", async (req, res) => {
     res.json(result);
   } catch (err) {
     console.error("Ask error:", err);
-    res.status(500).json({ error: err.message || "Failed to answer" });
+    // Distinguish "you haven't uploaded a document yet" from a real service failure.
+    if (isMissingCollectionError(err)) {
+      return res.status(404).json({ error: "No document found. Please upload a document first." });
+    }
+    const { status, message } = classifyError(err);
+    res.status(status).json({ error: message });
   }
 });
 
